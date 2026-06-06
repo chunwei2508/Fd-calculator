@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>定期存款计算器</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f6f1e8;
+      margin: 0;
+      padding: 20px;
+      color: #3b3028;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: auto;
+      background: #fffaf2;
+      padding: 22px;
+      border-radius: 18px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 24px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      font-weight: bold;
+      margin-top: 12px;
+      display: block;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      border: 1px solid #d8c8b2;
+      border-radius: 10px;
+      font-size: 16px;
+      box-sizing: border-box;
+      background: #fff;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      margin-top: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .calculate {
+      background: #8b6f47;
+      color: white;
+    }
+
+    .save {
+      background: #4f7c5c;
+      color: white;
+    }
+
+    .clear {
+      background: #c9b9a3;
+      color: #3b3028;
+    }
+
+    .result {
+      background: #f1e6d6;
+      padding: 16px;
+      border-radius: 14px;
+      margin-top: 18px;
+      line-height: 1.8;
+      font-size: 16px;
+    }
+
+    .record {
+      background: #ffffff;
+      border: 1px solid #e4d5c2;
+      padding: 14px;
+      border-radius: 14px;
+      margin-top: 12px;
+      line-height: 1.7;
+    }
+
+    .delete {
+      background: #b85c50;
+      color: white;
+      margin-top: 8px;
+      padding: 10px;
+    }
+
+    .small {
+      font-size: 13px;
+      color: #7a6a5a;
+      text-align: center;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>银行定期存款计算器</h1>
+
+    <label>银行名字</label>
+    <input type="text" id="bankName" placeholder="例如：Maybank / Public Bank">
+
+    <label>存款金额 RM</label>
+    <input type="number" id="amount" placeholder="例如：10000">
+
+    <label>存款时间</label>
+    <input type="number" id="months" placeholder="例如：12">
+
+    <label>时间单位</label>
+    <select id="timeUnit">
+      <option value="month">月</option>
+      <option value="year">年</option>
+    </select>
+
+    <label>年利率 %</label>
+    <input type="number" id="rate" placeholder="例如：3.50" step="0.01">
+
+    <label>开始日期</label>
+    <input type="date" id="startDate">
+
+    <button class="calculate" onclick="calculateFD()">计算</button>
+    <button class="save" onclick="saveRecord()">保存记录</button>
+    <button class="clear" onclick="clearForm()">清零</button>
+
+    <div class="result" id="result">
+      请输入资料后点击计算。
+    </div>
+
+    <h2>保存记录</h2>
+    <div id="records"></div>
+
+    <p class="small">计算方式：利息 = 存款金额 × 年利率 × 存款时间 ÷ 12</p>
+  </div>
+
+  <script>
+    let latestResult = null;
+
+    window.onload = function () {
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("startDate").value = today;
+      showRecords();
+    };
+
+    function calculateFD() {
+      const bankName = document.getElementById("bankName").value.trim();
+      const amount = parseFloat(document.getElementById("amount").value);
+      let time = parseFloat(document.getElementById("months").value);
+      const timeUnit = document.getElementById("timeUnit").value;
+      const rate = parseFloat(document.getElementById("rate").value);
+      const startDate = document.getElementById("startDate").value;
+
+      if (!bankName || isNaN(amount) || isNaN(time) || isNaN(rate) || !startDate) {
+        alert("请填写完整资料");
+        return;
+      }
+
+      let months = timeUnit === "year" ? time * 12 : time;
+
+      const interest = amount * (rate / 100) * (months / 12);
+      const total = amount + interest;
+
+      const maturityDate = new Date(startDate);
+      maturityDate.setMonth(maturityDate.getMonth() + months);
+
+      latestResult = {
+        bankName,
+        amount,
+        months,
+        rate,
+        interest,
+        total,
+        startDate,
+        maturityDate: maturityDate.toISOString().split("T")[0]
+      };
+
+      document.getElementById("result").innerHTML = `
+        <strong>银行：</strong>${bankName}<br>
+        <strong>存款金额：</strong>RM ${amount.toFixed(2)}<br>
+        <strong>存款时间：</strong>${months} 个月<br>
+        <strong>年利率：</strong>${rate.toFixed(2)}%<br>
+        <strong>开始日期：</strong>${startDate}<br>
+        <strong>到期日期：</strong>${latestResult.maturityDate}<br>
+        <strong>预计利息：</strong>RM ${interest.toFixed(2)}<br>
+        <strong>到期可拿总额：</strong>RM ${total.toFixed(2)}
+      `;
+    }
+
+    function saveRecord() {
+      if (!latestResult) {
+        alert("请先计算后再保存");
+        return;
+      }
+
+      const records = JSON.parse(localStorage.getItem("fdRecords")) || [];
+      records.push(latestResult);
+      localStorage.setItem("fdRecords", JSON.stringify(records));
+
+      showRecords();
+      alert("记录已保存");
+    }
+
+    function showRecords() {
+      const records = JSON.parse(localStorage.getItem("fdRecords")) || [];
+      const recordsDiv = document.getElementById("records");
+
+      if (records.length === 0) {
+        recordsDiv.innerHTML = "<p>暂无保存记录。</p>";
+        return;
+      }
+
+      recordsDiv.innerHTML = "";
+
+      records.forEach((record, index) => {
+        recordsDiv.innerHTML += `
+          <div class="record">
+            <strong>${record.bankName}</strong><br>
+            存款金额：RM ${record.amount.toFixed(2)}<br>
+            时间：${record.months} 个月<br>
+            年利率：${record.rate.toFixed(2)}%<br>
+            开始日期：${record.startDate}<br>
+            到期日期：${record.maturityDate}<br>
+            利息：RM ${record.interest.toFixed(2)}<br>
+            到期总额：RM ${record.total.toFixed(2)}
+            <button class="delete" onclick="deleteRecord(${index})">删除记录</button>
+          </div>
+        `;
+      });
+    }
+
+    function deleteRecord(index) {
+      const records = JSON.parse(localStorage.getItem("fdRecords")) || [];
+      records.splice(index, 1);
+      localStorage.setItem("fdRecords", JSON.stringify(records));
+      showRecords();
+    }
+
+    function clearForm() {
+      document.getElementById("bankName").value = "";
+      document.getElementById("amount").value = "";
+      document.getElementById("months").value = "";
+      document.getElementById("rate").value = "";
+      document.getElementById("timeUnit").value = "month";
+
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("startDate").value = today;
+
+      latestResult = null;
+      document.getElementById("result").innerHTML = "请输入资料后点击计算。";
+    }
+  </script>
+</body>
+</html>
