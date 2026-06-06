@@ -28,6 +28,11 @@
       margin-bottom: 20px;
     }
 
+    h2 {
+      margin-top: 26px;
+      font-size: 20px;
+    }
+
     label {
       font-weight: bold;
       margin-top: 12px;
@@ -87,6 +92,20 @@
       border-radius: 14px;
       margin-top: 12px;
       line-height: 1.7;
+    }
+
+    .days-left {
+      display: inline-block;
+      background: #efe2cd;
+      padding: 6px 10px;
+      border-radius: 20px;
+      margin: 6px 0;
+      font-weight: bold;
+    }
+
+    .expired {
+      background: #f3d6d3;
+      color: #9b3d35;
     }
 
     .delete {
@@ -153,6 +172,29 @@
       showRecords();
     };
 
+    function calculateDaysLeft(maturityDate) {
+      const today = new Date();
+      const targetDate = new Date(maturityDate);
+
+      today.setHours(0, 0, 0, 0);
+      targetDate.setHours(0, 0, 0, 0);
+
+      const difference = targetDate - today;
+      return Math.ceil(difference / (1000 * 60 * 60 * 24));
+    }
+
+    function getDaysLeftText(maturityDate) {
+      const daysLeft = calculateDaysLeft(maturityDate);
+
+      if (daysLeft > 0) {
+        return `⏳ 还有 ${daysLeft} 天到期`;
+      } else if (daysLeft === 0) {
+        return `🎉 今天到期`;
+      } else {
+        return `✅ 已到期 ${Math.abs(daysLeft)} 天`;
+      }
+    }
+
     function calculateFD() {
       const bankName = document.getElementById("bankName").value.trim();
       const amount = parseFloat(document.getElementById("amount").value);
@@ -174,6 +216,8 @@
       const maturityDate = new Date(startDate);
       maturityDate.setMonth(maturityDate.getMonth() + months);
 
+      const maturityDateText = maturityDate.toISOString().split("T")[0];
+
       latestResult = {
         bankName,
         amount,
@@ -182,7 +226,7 @@
         interest,
         total,
         startDate,
-        maturityDate: maturityDate.toISOString().split("T")[0]
+        maturityDate: maturityDateText
       };
 
       document.getElementById("result").innerHTML = `
@@ -191,7 +235,8 @@
         <strong>存款时间：</strong>${months} 个月<br>
         <strong>年利率：</strong>${rate.toFixed(2)}%<br>
         <strong>开始日期：</strong>${startDate}<br>
-        <strong>到期日期：</strong>${latestResult.maturityDate}<br>
+        <strong>到期日期：</strong>${maturityDateText}<br>
+        <strong>${getDaysLeftText(maturityDateText)}</strong><br>
         <strong>预计利息：</strong>RM ${interest.toFixed(2)}<br>
         <strong>到期可拿总额：</strong>RM ${total.toFixed(2)}
       `;
@@ -204,7 +249,13 @@
       }
 
       const records = JSON.parse(localStorage.getItem("fdRecords")) || [];
+
       records.push(latestResult);
+
+      records.sort((a, b) => {
+        return new Date(a.maturityDate) - new Date(b.maturityDate);
+      });
+
       localStorage.setItem("fdRecords", JSON.stringify(records));
 
       showRecords();
@@ -212,7 +263,14 @@
     }
 
     function showRecords() {
-      const records = JSON.parse(localStorage.getItem("fdRecords")) || [];
+      let records = JSON.parse(localStorage.getItem("fdRecords")) || [];
+
+      records.sort((a, b) => {
+        return new Date(a.maturityDate) - new Date(b.maturityDate);
+      });
+
+      localStorage.setItem("fdRecords", JSON.stringify(records));
+
       const recordsDiv = document.getElementById("records");
 
       if (records.length === 0) {
@@ -223,9 +281,13 @@
       recordsDiv.innerHTML = "";
 
       records.forEach((record, index) => {
+        const daysLeft = calculateDaysLeft(record.maturityDate);
+        const daysClass = daysLeft < 0 ? "days-left expired" : "days-left";
+
         recordsDiv.innerHTML += `
           <div class="record">
             <strong>${record.bankName}</strong><br>
+            <span class="${daysClass}">${getDaysLeftText(record.maturityDate)}</span><br>
             存款金额：RM ${record.amount.toFixed(2)}<br>
             时间：${record.months} 个月<br>
             年利率：${record.rate.toFixed(2)}%<br>
