@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>定期存款计算器</title>
+  <title>定期存款管理</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -22,15 +22,8 @@
       box-shadow: 0 6px 20px rgba(0,0,0,0.08);
     }
 
-    h1 {
+    h1, h2 {
       text-align: center;
-      font-size: 24px;
-      margin-bottom: 20px;
-    }
-
-    h2 {
-      margin-top: 26px;
-      font-size: 20px;
     }
 
     label {
@@ -47,7 +40,6 @@
       border-radius: 10px;
       font-size: 16px;
       box-sizing: border-box;
-      background: #fff;
     }
 
     button {
@@ -61,7 +53,7 @@
       cursor: pointer;
     }
 
-    .calculate {
+    .main-btn {
       background: #8b6f47;
       color: white;
     }
@@ -76,22 +68,28 @@
       color: #3b3028;
     }
 
-    .result {
+    .logout {
+      background: #3b3028;
+      color: white;
+    }
+
+    .delete {
+      background: #b85c50;
+      color: white;
+      padding: 10px;
+    }
+
+    .result, .record {
       background: #f1e6d6;
       padding: 16px;
       border-radius: 14px;
       margin-top: 18px;
       line-height: 1.8;
-      font-size: 16px;
     }
 
     .record {
-      background: #ffffff;
+      background: #fff;
       border: 1px solid #e4d5c2;
-      padding: 14px;
-      border-radius: 14px;
-      margin-top: 12px;
-      line-height: 1.7;
     }
 
     .days-left {
@@ -99,20 +97,13 @@
       background: #efe2cd;
       padding: 6px 10px;
       border-radius: 20px;
-      margin: 6px 0;
       font-weight: bold;
+      margin: 6px 0;
     }
 
     .expired {
       background: #f3d6d3;
       color: #9b3d35;
-    }
-
-    .delete {
-      background: #b85c50;
-      color: white;
-      margin-top: 8px;
-      padding: 10px;
     }
 
     .small {
@@ -121,12 +112,34 @@
       text-align: center;
       margin-top: 10px;
     }
+
+    #appPage {
+      display: none;
+    }
   </style>
 </head>
 
 <body>
-  <div class="container">
+
+  <div class="container" id="loginPage">
+    <h1>定期存款管理</h1>
+    <h2 id="loginTitle">账号登入</h2>
+
+    <label>账号</label>
+    <input type="text" id="loginUsername" placeholder="请输入账号">
+
+    <label>密码</label>
+    <input type="password" id="loginPassword" placeholder="请输入密码">
+
+    <button class="main-btn" onclick="login()">登入</button>
+
+    <p class="small" id="loginHint"></p>
+  </div>
+
+  <div class="container" id="appPage">
     <h1>银行定期存款计算器</h1>
+
+    <button class="logout" onclick="logout()">登出</button>
 
     <label>银行名字</label>
     <input type="text" id="bankName" placeholder="例如：Maybank / Public Bank">
@@ -149,7 +162,7 @@
     <label>开始日期</label>
     <input type="date" id="startDate">
 
-    <button class="calculate" onclick="calculateFD()">计算</button>
+    <button class="main-btn" onclick="calculateFD()">计算</button>
     <button class="save" onclick="saveRecord()">保存记录</button>
     <button class="clear" onclick="clearForm()">清零</button>
 
@@ -169,8 +182,55 @@
     window.onload = function () {
       const today = new Date().toISOString().split("T")[0];
       document.getElementById("startDate").value = today;
-      showRecords();
+
+      const savedUser = localStorage.getItem("fdUsername");
+      const savedPass = localStorage.getItem("fdPassword");
+
+      if (!savedUser || !savedPass) {
+        document.getElementById("loginTitle").innerText = "第一次使用：设置账号";
+        document.getElementById("loginHint").innerText = "请输入你想要的账号和密码，之后打开网页需要登入。";
+      } else {
+        document.getElementById("loginHint").innerText = "请输入账号和密码才能打开资料。";
+      }
     };
+
+    function login() {
+      const username = document.getElementById("loginUsername").value.trim();
+      const password = document.getElementById("loginPassword").value.trim();
+
+      if (!username || !password) {
+        alert("请输入账号和密码");
+        return;
+      }
+
+      const savedUser = localStorage.getItem("fdUsername");
+      const savedPass = localStorage.getItem("fdPassword");
+
+      if (!savedUser || !savedPass) {
+        localStorage.setItem("fdUsername", username);
+        localStorage.setItem("fdPassword", password);
+        openApp();
+        return;
+      }
+
+      if (username === savedUser && password === savedPass) {
+        openApp();
+      } else {
+        alert("账号或密码错误");
+      }
+    }
+
+    function openApp() {
+      document.getElementById("loginPage").style.display = "none";
+      document.getElementById("appPage").style.display = "block";
+      showRecords();
+    }
+
+    function logout() {
+      document.getElementById("appPage").style.display = "none";
+      document.getElementById("loginPage").style.display = "block";
+      document.getElementById("loginPassword").value = "";
+    }
 
     function calculateDaysLeft(maturityDate) {
       const today = new Date();
@@ -179,20 +239,15 @@
       today.setHours(0, 0, 0, 0);
       targetDate.setHours(0, 0, 0, 0);
 
-      const difference = targetDate - today;
-      return Math.ceil(difference / (1000 * 60 * 60 * 24));
+      return Math.ceil((targetDate - today) / (1000 * 60 * 60 * 24));
     }
 
     function getDaysLeftText(maturityDate) {
       const daysLeft = calculateDaysLeft(maturityDate);
 
-      if (daysLeft > 0) {
-        return `⏳ 还有 ${daysLeft} 天到期`;
-      } else if (daysLeft === 0) {
-        return `🎉 今天到期`;
-      } else {
-        return `✅ 已到期 ${Math.abs(daysLeft)} 天`;
-      }
+      if (daysLeft > 0) return `⏳ 还有 ${daysLeft} 天到期`;
+      if (daysLeft === 0) return `🎉 今天到期`;
+      return `✅ 已到期 ${Math.abs(daysLeft)} 天`;
     }
 
     function calculateFD() {
@@ -249,7 +304,6 @@
       }
 
       const records = JSON.parse(localStorage.getItem("fdRecords")) || [];
-
       records.push(latestResult);
 
       records.sort((a, b) => {
@@ -257,7 +311,6 @@
       });
 
       localStorage.setItem("fdRecords", JSON.stringify(records));
-
       showRecords();
       alert("记录已保存");
     }
